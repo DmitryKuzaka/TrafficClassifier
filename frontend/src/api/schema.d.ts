@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/predict/progression": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Progression */
+        post: operations["progression_api_v1_predict_progression_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -47,6 +64,23 @@ export interface paths {
         };
         /** List Runs */
         get: operations["list_runs_api_v1_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Run Flows */
+        get: operations["list_run_flows_api_v1_runs__run_id__flows_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -92,6 +126,15 @@ export interface components {
              */
             completed_at: string;
         };
+        /** FlowPackets */
+        FlowPackets: {
+            /** Offsets Us */
+            offsets_us: number[];
+            /** Sizes Bytes */
+            sizes_bytes: number[];
+            /** Directions */
+            directions: number[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -104,7 +147,7 @@ export interface components {
             /** Accuracy */
             accuracy: number;
             /** Class Order */
-            class_order: string[];
+            class_order: ("video" | "voice" | "file_transfer")[];
             /** Confusion Matrix */
             confusion_matrix: number[][];
         };
@@ -202,6 +245,18 @@ export interface components {
             /** N */
             n: number;
         };
+        /** RunFlow */
+        RunFlow: {
+            /** Flow Id */
+            flow_id: string;
+            /** Packet Count */
+            packet_count: number;
+            /** Scores */
+            scores: {
+                [key: string]: number;
+            };
+            packets: components["schemas"]["FlowPackets"];
+        };
         /** Totals */
         Totals: {
             /** Flows */
@@ -293,6 +348,53 @@ export interface operations {
             };
         };
     };
+    progression_api_v1_predict_progression_post: {
+        parameters: {
+            query: {
+                model_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PredictRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prediction"][];
+                };
+            };
+            /** @description The requested model is not loaded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid packet input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Model unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_runs_api_v1_runs_get: {
         parameters: {
             query?: never;
@@ -310,6 +412,56 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CompletedRun"][];
                 };
+            };
+        };
+    };
+    list_run_flows_api_v1_runs__run_id__flows_get: {
+        parameters: {
+            query: {
+                actual: "video" | "voice" | "file_transfer";
+                predicted: "video" | "voice" | "file_transfer";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunFlow"][];
+                };
+            };
+            /** @description Completed run not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description ClickHouse flows unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

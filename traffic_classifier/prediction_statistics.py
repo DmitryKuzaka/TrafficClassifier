@@ -6,6 +6,7 @@ from typing import Literal, TypedDict
 
 from clickhouse_connect.driver.client import Client
 
+from traffic_classifier.ml.packets import clean_packets
 from traffic_classifier.schema import SQL_DIR
 from traffic_classifier.vnat_groups import CLASSES, PREFIX_LENGTHS
 
@@ -23,6 +24,78 @@ class CompletedRun:
     completed_at: datetime
 
 
+TrafficClass = Literal["video", "voice", "file_transfer"]
+
+
+class FlowPackets(TypedDict):
+    offsets_us: list[int]
+    sizes_bytes: list[int]
+    directions: list[int]
+
+
+class RunFlow(TypedDict):
+    flow_id: str
+    packet_count: int
+    scores: dict[str, float]
+    packets: FlowPackets
+
+
+def run_flows(
+    client: Client,
+    run_id: str,
+    actual: TrafficClass,
+    predicted: TrafficClass,
+    limit: int,
+    offset: int,
+) -> list[RunFlow]:
+    if (
+        not client.command("EXISTS TABLE prediction_runs")
+        or not client.query(
+            "SELECT 1 FROM prediction_runs WHERE run_id = {run_id:String} AND status = 'completed' LIMIT 1",
+            parameters={"run_id": run_id},
+        ).result_rows
+    ):
+        raise RunNotFound("No completed prediction run matches the filters.")
+
+    rows = client.query(
+        """
+        SELECT toString(p.flow_id), f.packet_count, p.score_video, p.score_voice, p.score_file_transfer,
+               arraySlice(f.arrival_offsets_us, 1, p.observed_packets),
+               arraySlice(f.packet_sizes_bytes, 1, p.observed_packets),
+               arraySlice(f.directions, 1, p.observed_packets)
+        FROM predictions AS p
+        INNER JOIN flows AS f ON p.import_id = f.import_id AND p.flow_id = f.flow_id
+        WHERE p.run_id = {run_id:String} AND f.traffic_class = {actual:String}
+              AND p.predicted_class = {predicted:String}
+        ORDER BY p.flow_id
+        LIMIT {limit:UInt64} OFFSET {offset:UInt64}
+        """,
+        parameters={
+            "run_id": run_id,
+            "actual": actual,
+            "predicted": predicted,
+            "limit": limit,
+            "offset": offset,
+        },
+    ).result_rows
+    flows: list[RunFlow] = []
+    for flow_id, packet_count, video, voice, file, times, sizes, directions in rows:
+        packets = clean_packets(times, sizes, directions)
+        flows.append(
+            {
+                "flow_id": flow_id,
+                "packet_count": packet_count,
+                "scores": dict(zip(CLASSES, (video, voice, file), strict=True)),
+                "packets": {
+                    "offsets_us": packets.offsets_us,
+                    "sizes_bytes": packets.sizes,
+                    "directions": packets.directions,
+                },
+            }
+        )
+    return flows
+
+
 class Totals(TypedDict):
     flows: int
     packets: int
@@ -33,7 +106,7 @@ class Totals(TypedDict):
 class KnownLabels(TypedDict):
     correct: int
     accuracy: float
-    class_order: list[str]
+    class_order: list[TrafficClass]
     confusion_matrix: list[list[int]]
 
 

@@ -1,4 +1,7 @@
+import { useState } from "react";
+
 import type { RunStatistics } from "./api/client";
+import { FlowBreakdown } from "./FlowBreakdown";
 import { classLabels, shortClassLabels, TRAFFIC_CLASSES } from "./trafficClasses";
 import styles from "./RunSummary.module.css";
 
@@ -11,6 +14,7 @@ const hour = new Intl.DateTimeFormat("ru-RU", {
 });
 
 export function RunSummary({ statistics }: { statistics: RunStatistics }) {
+  const [picked, setPicked] = useState<{ row: number; column: number } | null>(null);
   const { totals, known_labels: labels } = statistics;
   const firstHour = hour.format(new Date(statistics.period_first_hour_utc));
   const lastHour = hour.format(new Date(statistics.period_last_hour_utc));
@@ -67,7 +71,7 @@ export function RunSummary({ statistics }: { statistics: RunStatistics }) {
           {labeled === 0 ? <p>Для этого запуска нет известных меток.</p> : (
             <>
               <p className={styles.axis} id="matrix-axes">
-                Строки — известный класс, столбцы — прогноз модели.
+                Строки — известный класс, столбцы — прогноз. Нажмите на число, чтобы открыть потоки.
               </p>
               <table className={styles.matrix} aria-labelledby="matrix-title" aria-describedby="matrix-axes">
                 <thead>
@@ -84,11 +88,26 @@ export function RunSummary({ statistics }: { statistics: RunStatistics }) {
                   {labels.class_order.map((category, row) => (
                     <tr key={category}>
                       <th scope="row" aria-label={classLabels[category]}>{shortClassLabels[category]}</th>
-                      {labels.class_order.map((predicted, column) => (
-                        <td key={predicted} data-correct={row === column}>
-                          {integer.format(labels.confusion_matrix[row][column])}
-                        </td>
-                      ))}
+                      {labels.class_order.map((predicted, column) => {
+                        const count = labels.confusion_matrix[row][column];
+                        const active = picked?.row === row && picked.column === column;
+                        return (
+                          <td key={predicted} data-correct={row === column}>
+                            {count > 0 ? (
+                              <button
+                                type="button"
+                                className={styles.matrixButton}
+                                aria-label={`${classLabels[category]} → ${classLabels[predicted]}, потоков: ${count}`}
+                                aria-pressed={active}
+                                aria-controls={active ? "flow-breakdown" : undefined}
+                                onClick={() => setPicked(active ? null : { row, column })}
+                              >
+                                {integer.format(count)}
+                              </button>
+                            ) : "0"}
+                          </td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>
@@ -101,6 +120,16 @@ export function RunSummary({ statistics }: { statistics: RunStatistics }) {
           )}
         </section>
       </div>
+      {picked && (
+        <FlowBreakdown
+          key={`${picked.row}:${picked.column}`}
+          runId={statistics.run_id}
+          modelId={statistics.model_id}
+          actual={labels.class_order[picked.row]}
+          predicted={labels.class_order[picked.column]}
+          count={labels.confusion_matrix[picked.row][picked.column]}
+        />
+      )}
     </>
   );
 }

@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 
 from clickhouse_connect.driver.exceptions import ClickHouseError
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Path as PathParam
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,9 +21,12 @@ from traffic_classifier.ml.packets import InvalidPackets
 from traffic_classifier.prediction_statistics import (
     CompletedRun,
     PredictionStatistics,
+    RunFlow,
     RunNotFound,
+    TrafficClass,
     completed_runs,
     prediction_statistics,
+    run_flows,
 )
 from traffic_classifier.vnat_groups import PREFIX_LENGTHS
 
@@ -98,6 +102,38 @@ def create_app(
         except InvalidPackets as error:
             raise HTTPException(422, str(error)) from error
 
+    @app.post(
+        "/api/v1/predict/progression",
+        responses={
+            409: {"description": "The requested model is not loaded"},
+            422: {"description": "Invalid packet input"},
+            503: {"description": "Model unavailable"},
+        },
+    )
+    def progression(
+        payload: PredictRequest,
+        request: Request,
+        model_id: str,
+    ) -> list[Prediction]:
+        predictor = require_model(request)
+        if predictor.model_id != model_id:
+            raise HTTPException(409, "The model used for this run is not loaded.")
+        if not len(payload.offsets_us) == len(payload.sizes_bytes) == len(payload.directions):
+            raise HTTPException(422, "Packet arrays must have the same length.")
+        try:
+            return predictor.predict_many(
+                [
+                    PacketInput(
+                        payload.offsets_us[:end],
+                        payload.sizes_bytes[:end],
+                        payload.directions[:end],
+                    )
+                    for end in range(1, min(len(payload.offsets_us), predictor.n) + 1)
+                ]
+            )
+        except InvalidPackets as error:
+            raise HTTPException(422, str(error)) from error
+
     @app.get("/api/v1/runs")
     def list_runs() -> list[CompletedRun]:
         try:
@@ -106,6 +142,29 @@ def create_app(
         except (ClickHouseError, OSError, RuntimeError, ValueError) as error:
             logger.warning("Could not list completed prediction runs: %s", error)
             raise HTTPException(503, "ClickHouse prediction runs are unavailable.") from error
+
+    @app.get(
+        "/api/v1/runs/{run_id}/flows",
+        responses={
+            404: {"description": "Completed run not found"},
+            503: {"description": "ClickHouse flows unavailable"},
+        },
+    )
+    def list_run_flows(
+        run_id: Annotated[str, PathParam(pattern="^[0-9a-f]{64}$")],
+        actual: TrafficClass,
+        predicted: TrafficClass,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+        offset: Annotated[int, Query(ge=0, le=2**53 - 1)] = 0,
+    ) -> list[RunFlow]:
+        try:
+            with connect() as client:
+                return run_flows(client, run_id, actual, predicted, limit, offset)
+        except RunNotFound as error:
+            raise HTTPException(404, str(error)) from error
+        except (ClickHouseError, OSError, RuntimeError, ValueError) as error:
+            logger.warning("Could not read prediction flows: %s", error)
+            raise HTTPException(503, "ClickHouse flows are unavailable.") from error
 
     @app.get("/api/v1/statistics")
     def statistics(

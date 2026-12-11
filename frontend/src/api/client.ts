@@ -1,10 +1,11 @@
-import { TRAFFIC_CLASSES } from "../trafficClasses";
+import { TRAFFIC_CLASSES, type TrafficClass } from "../trafficClasses";
 import type { components } from "./schema";
 
 export type PacketSequence = components["schemas"]["PredictRequest"];
 export type Prediction = components["schemas"]["Prediction"];
 export type CompletedRun = components["schemas"]["CompletedRun"];
 export type RunStatistics = components["schemas"]["PredictionStatistics"];
+export type RunFlow = components["schemas"]["RunFlow"];
 type ReadyResponse = components["schemas"]["ReadyResponse"];
 
 export const MODEL_READINESS_KEY = ["model-readiness"] as const;
@@ -131,21 +132,71 @@ export async function predictTraffic(packets: PacketSequence, signal?: AbortSign
     signal,
   });
 
-  const scoresAreValid = TRAFFIC_CLASSES.every((category) => {
-    const score = result?.scores?.[category];
+  if (!isPrediction(result)) {
+    throw new Error("API вернул ответ модели в неожиданном формате.");
+  }
+  return result;
+}
+
+function validScores(scores: Prediction["scores"] | undefined): boolean {
+  return TRAFFIC_CLASSES.every((category) => {
+    const score = scores?.[category];
     return typeof score === "number" && Number.isFinite(score) && score >= 0 && score <= 1;
   });
-  if (
-    !scoresAreValid
-    || !TRAFFIC_CLASSES.some((category) => category === result.category)
-    || typeof result.model_id !== "string"
-    || result.model_id.trim() === ""
-    || !Number.isInteger(result.n)
-    || !Number.isInteger(result.observed_packets)
-    || result.observed_packets < 1
-    || result.observed_packets > result.n
-  ) {
-    throw new Error("API вернул ответ модели в неожиданном формате.");
+}
+
+function isPrediction(result: Prediction): boolean {
+  return validScores(result?.scores)
+    && TRAFFIC_CLASSES.some((category) => category === result.category)
+    && typeof result.model_id === "string" && result.model_id.trim() !== ""
+    && Number.isInteger(result.n)
+    && Number.isInteger(result.observed_packets)
+    && result.observed_packets >= 1 && result.observed_packets <= result.n;
+}
+
+export async function getRunFlows(
+  runId: string,
+  actual: TrafficClass,
+  predicted: TrafficClass,
+  limit: number,
+  offset: number,
+  signal?: AbortSignal,
+): Promise<RunFlow[]> {
+  const params = new URLSearchParams({ actual, predicted, limit: String(limit), offset: String(offset) });
+  const flows = await requestJson<RunFlow[]>(`/api/v1/runs/${runId}/flows?${params}`, { signal }, analyticsErrors);
+  if (!Array.isArray(flows) || !flows.every((flow) => {
+    const packets = flow?.packets;
+    return typeof flow?.flow_id === "string" && validScores(flow.scores)
+      && isCount(flow.packet_count)
+      && Array.isArray(packets?.offsets_us) && packets.offsets_us.every(isCount)
+      && Array.isArray(packets.sizes_bytes) && packets.sizes_bytes.every(isCount)
+      && Array.isArray(packets.directions) && packets.directions.every((value) => value === 0 || value === 1)
+      && packets.offsets_us.length > 0 && packets.offsets_us.length <= flow.packet_count
+      && packets.offsets_us.length === packets.sizes_bytes.length
+      && packets.offsets_us.length === packets.directions.length;
+  })) {
+    throw new Error("API вернул список потоков в неожиданном формате.");
+  }
+  return flows;
+}
+
+export async function getProgression(
+  modelId: string, packets: PacketSequence, signal?: AbortSignal,
+): Promise<Prediction[]> {
+  const params = new URLSearchParams({ model_id: modelId });
+  const result = await requestJson<Prediction[]>(`/api/v1/predict/progression?${params}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(packets),
+    signal,
+  }, {
+    ...modelErrors,
+    409: "Для графика нужно загрузить модель, которая выполнила этот запуск.",
+  });
+  if (!Array.isArray(result) || result.length !== packets.sizes_bytes.length
+    || !result.every((step, index) =>
+      isPrediction(step) && step.model_id === modelId && step.observed_packets === index + 1)) {
+    throw new Error("API вернул график прогнозов в неожиданном формате.");
   }
   return result;
 }

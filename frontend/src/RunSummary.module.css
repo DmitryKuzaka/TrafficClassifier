@@ -121,6 +121,24 @@
   background: color-mix(in srgb, var(--accent) 12%, var(--field));
 }
 
+.matrixButton {
+  display: inline-block;
+  min-width: 2rem;
+  min-height: 2rem;
+  max-width: 100%;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  white-space: normal;
+}
+
+.matrixButton:hover,
+.matrixButton[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
 .axis,
 .accuracy {
   margin-top: 0.65rem;

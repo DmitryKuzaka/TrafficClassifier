@@ -54,6 +54,28 @@ def test_api_rejects_invalid_packet_arrays():
         )
 
 
+def test_progression_matches_separate_predictions_and_checks_model_version():
+    normalizer = Normalizer(8, (0.0, 0.0), (1.0, 1.0), "i", "s")
+    predictor = Predictor(ModelBundle(PacketCNN().eval(), normalizer, "test"))
+    url = "/api/v1/predict/progression"
+    with TestClient(create_app(lambda: predictor)) as client:
+        params = {"model_id": "test"}
+        response = client.post(url, params=params, json=PACKETS)
+        assert response.status_code == 200
+        steps = response.json()
+        assert [step["observed_packets"] for step in steps] == [1, 2, 3]
+        for end, step in enumerate(steps, 1):
+            payload = {key: values[:end] for key, values in PACKETS.items()}
+            separate = client.post("/api/v1/predict", json=payload).json()
+            assert step["category"] == separate["category"]
+            assert step["scores"] == pytest.approx(separate["scores"], abs=1e-6)
+        assert client.post(url, params={"model_id": "old"}, json=PACKETS).status_code == 409
+        invalid = {**PACKETS, "directions": [1]}
+        assert client.post(url, params=params, json=invalid).status_code == 422
+        longer = {"offsets_us": list(range(9)), "sizes_bytes": [100] * 9, "directions": [1] * 9}
+        assert len(client.post(url, params=params, json=longer).json()) == 8
+
+
 @pytest.mark.parametrize("error", [FileNotFoundError("missing.pt"), EOFError("truncated")])
 def test_api_reports_unavailable_bundle(error):
     def missing():

@@ -1,4 +1,5 @@
 export const TRAFFIC_CLASSES = ["video", "voice", "file_transfer"] as const;
+export type TrafficClass = typeof TRAFFIC_CLASSES[number];
 
 export const classLabels: Record<string, string> = {
   video: "Видео",

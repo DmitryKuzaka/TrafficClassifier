@@ -124,5 +124,25 @@ def test_import_predict_recover_and_report(tmp_path, monkeypatch):
                     client.get("/api/v1/statistics", params={"run_id": "malformed"}).status_code
                     == 422
                 )
+                url = f"/api/v1/runs/{run.run_id}/flows"
+                labels = expected["known_labels"]
+                truth = labels["class_order"][0]
+                winner = labels["class_order"][labels["confusion_matrix"][0].index(1)]
+                params = {"actual": truth, "predicted": winner, "limit": 1}
+                response = client.get(url, params=params)
+                assert response.status_code == 200
+                (flow,) = response.json()
+                assert flow["packets"] == {
+                    "offsets_us": [0, 10000],
+                    "sizes_bytes": [100, 200],
+                    "directions": [1, 0],
+                }
+                assert flow["packet_count"] == 2
+                assert flow["scores"][winner] == max(flow["scores"].values())
+                assert client.get(url, params={**params, "offset": 1}).json() == []
+                assert client.get(url, params={**params, "actual": "missing"}).status_code == 422
+                assert (
+                    client.get(f"/api/v1/runs/{'0' * 64}/flows", params=params).status_code == 404
+                )
         finally:
             admin.command(f"DROP DATABASE {database}")

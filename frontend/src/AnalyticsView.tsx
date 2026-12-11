@@ -81,7 +81,7 @@ export function AnalyticsView({ runId, onRunChange }: Props) {
           {statistics.isPending && <p role="status">Загружаем сводку…</p>}
           {statistics.isError && <p className={styles.error} role="alert">{statistics.error.message}</p>}
           {!statistics.isError && statistics.data && (
-            <RunSummary statistics={statistics.data} />
+            <RunSummary key={statistics.data.run_id} statistics={statistics.data} />
           )}
         </section>
       )}

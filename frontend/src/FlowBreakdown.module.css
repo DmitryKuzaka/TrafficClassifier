@@ -1,0 +1,143 @@
+.panel {
+  margin-top: 1rem;
+  padding: clamp(0.75rem, 2vw, 1.125rem);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.panel h3,
+.panel h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.panel p {
+  font-size: 0.875rem;
+}
+
+.panel p[role="alert"] {
+  color: var(--danger);
+}
+
+.controls,
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.controls {
+  justify-content: space-between;
+  margin: 1rem 0;
+}
+
+.controls label {
+  display: grid;
+  min-width: 0;
+  gap: 0.375rem;
+}
+
+.controls select,
+.panel button {
+  min-height: 2rem;
+  max-width: 100%;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.pages {
+  align-items: center;
+  font-size: 0.8125rem;
+}
+
+.pages button:disabled {
+  opacity: 0.5;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.875rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+}
+
+.panel [data-category="video"] { --category-color: var(--accent); }
+.panel [data-category="voice"] { --category-color: var(--voice); }
+.panel [data-category="file_transfer"] { --category-color: var(--file); }
+
+.legend li::before {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.3rem;
+  border-radius: 2px;
+  background: var(--category-color);
+  content: "";
+}
+
+.graph {
+  display: flex;
+  gap: 0.375rem;
+  overflow: auto;
+  padding-bottom: 0.25rem;
+}
+
+.column {
+  flex: 1 0 1.125rem;
+  max-width: 5rem;
+  color: var(--muted);
+  text-align: center;
+  font: 0.75rem var(--mono);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column-reverse;
+  height: 8rem;
+  margin-bottom: 0.375rem;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.stack div {
+  background: var(--category-color);
+}
+
+.table {
+  width: 100%;
+  margin-top: 0.6rem;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.75rem;
+}
+
+.table th,
+.table td {
+  padding: 0.4rem 0.2rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.table td[data-winner="true"] {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+@media (max-width: 780px) {
+  .details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
