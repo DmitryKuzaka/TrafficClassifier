@@ -1,0 +1,20 @@
+# Include only the files needed to build the application.
+**
+!pyproject.toml
+!uv.lock
+!traffic_classifier/
+!traffic_classifier/**
+!sql/
+!sql/**
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/
+!frontend/src/**
+!frontend/e2e/
+!frontend/e2e/**
+**/__pycache__/
+**/*.py[cod]

@@ -1,6 +1,39 @@
 name: trafficclassifier
 
 services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${TRAFFICCLASSIFIER_PORT:-8000}:8000"
+    environment:
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: "8123"
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-traffic_classifier}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-traffic_classifier}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Set CLICKHOUSE_PASSWORD in .env}
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ./docs/prefix-study-protocol.json
+        target: /app/docs/prefix-study-protocol.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./artifacts/prefix-study-v1/cnn
+        target: /app/artifacts/prefix-study-v1/cnn
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
   clickhouse:
     image: clickhouse/clickhouse-server:26.8.36.3
     ports:

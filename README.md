@@ -17,7 +17,21 @@ Macro-F1 на 1 993 потоках из отложенных захватов VN
 
 Для пробного окна выбрана CNN на восьми пакетах по оценке на validation. Random Forest показал более высокий macro-F1 на этих отложенных захватах. Все 102 тестовых звонка относятся к одному захвату, поэтому результат отражает условия эксперимента на VNAT.
 
-## Быстрый запуск
+## Запуск через Docker
+
+Открой Docker Desktop и выполни из корня проекта.
+
+```powershell
+docker compose up -d --wait --build
+```
+
+Открой [TrafficClassifier](http://127.0.0.1:8000/app/). Compose запускает ClickHouse и приложение. При сборке образа Vite готовит веб-интерфейс, а FastAPI отдаёт его вместе с API. Для этого запуска на компьютере достаточно Docker Desktop.
+
+Для прогноза нужны `.env` с паролем ClickHouse, файл `docs/prefix-study-protocol.json` и папка `artifacts/prefix-study-v1/cnn` с обученными весами. Модель подключается к контейнеру для чтения. После клонирования репозитория подготовь эти файлы по разделу [«Данные и обучение»](#данные-и-обучение) или перенеси их из уже подготовленной копии проекта. На вкладке «Аналитика» будут доступны завершённые запуски из подключённого тома ClickHouse.
+
+Для следующих запусков готового образа достаточно `docker compose up -d --wait`. Чтобы остановить оба сервиса и сохранить данные, выполни `docker compose stop`. Если порт 8000 занят, задай `TRAFFICCLASSIFIER_PORT` в `.env` и открывай `/app/` на выбранном порту.
+
+## Подготовка Python-окружения
 
 Понадобятся Python 3.13 и [uv](https://docs.astral.sh/uv/). Выполни команды из корня репозитория. Вторая команда покажет формы тензоров и выход CNN на искусственных данных.
 
@@ -35,7 +49,7 @@ uv run --locked -m traffic_classifier.ml.cnn
 Скопируй `.env.example` в `.env` и задай значение `CLICKHOUSE_PASSWORD` в копии. Затем запусти базу и подготовь данные.
 
 ```powershell
-docker compose up -d --wait
+docker compose up -d --wait clickhouse
 uv run --locked -m traffic_classifier.import_vnat data/VNAT_Dataframe_release_1.h5
 uv run --locked -m traffic_classifier.ml.vnat_split
 uv run --locked -m traffic_classifier.ml.dataset
@@ -59,7 +73,7 @@ uv run --locked -m traffic_classifier.ml.study_plot
 
 ## Запуск фронтенда
 
-Понадобится Node.js 24. Для локальной демонстрации собери интерфейс и запусти FastAPI из корня репозитория.
+Для запуска приложения напрямую через Python понадобится Node.js 24. Собери интерфейс и запусти FastAPI из корня репозитория.
 
 ```powershell
 npm.cmd --prefix frontend ci
@@ -86,7 +100,7 @@ npm.cmd run dev
 Чтобы проверить вкладку **«Аналитика»**, запусти ClickHouse и выполни пакетное распознавание для уже загруженного датасета.
 
 ```powershell
-docker compose up -d --wait
+docker compose up -d --wait clickhouse
 uv run --locked -m traffic_classifier.batch_predictions --limit 64
 uv run --locked -m traffic_classifier.batch_predictions --limit 256
 ```
