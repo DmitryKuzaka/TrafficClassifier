@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from traffic_classifier.clickhouse_client import connect
+from traffic_classifier.forest_inference import ForestPredictor, load_forest_predictor
 from traffic_classifier.inference import PacketInput, Prediction, Predictor, load_predictor
 from traffic_classifier.ml.dataset import MAX_PACKETS
 from traffic_classifier.ml.packets import InvalidPackets
@@ -55,7 +56,10 @@ def require_model(request: Request) -> Predictor:
 
 
 def create_app(
-    loader: Callable[[], Predictor] = load_predictor, *, frontend_dist: Path = FRONTEND_DIST
+    loader: Callable[[], Predictor] = load_predictor,
+    *,
+    frontend_dist: Path = FRONTEND_DIST,
+    forest_loader: Callable[[int], ForestPredictor] = load_forest_predictor,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -71,11 +75,28 @@ def create_app(
             UnpicklingError,
         ) as error:
             logger.warning("Could not load the local CNN bundle: %s", error)
+        if app.state.predictor is not None:
+            try:
+                app.state.forest = forest_loader(app.state.predictor.n)
+            except (
+                OSError,
+                ValueError,
+                KeyError,
+                TypeError,
+                RuntimeError,
+                EOFError,
+                AttributeError,
+                ImportError,
+                UnpicklingError,
+            ) as error:
+                logger.warning("Could not load the local Random Forest bundle: %s", error)
         yield
         app.state.predictor = None
+        app.state.forest = None
 
     app = FastAPI(title="TrafficClassifier", version="1.0", lifespan=lifespan)
     app.state.predictor = None
+    app.state.forest = None
 
     @app.get("/", include_in_schema=False)
     def open_swagger() -> RedirectResponse:
@@ -97,6 +118,24 @@ def create_app(
         predictor = require_model(request)
         try:
             return predictor.predict(
+                PacketInput(payload.offsets_us, payload.sizes_bytes, payload.directions)
+            )
+        except InvalidPackets as error:
+            raise HTTPException(422, str(error)) from error
+
+    @app.post(
+        "/api/v1/predict/forest",
+        responses={
+            422: {"description": "Invalid packet input"},
+            503: {"description": "Random Forest unavailable"},
+        },
+    )
+    def predict_forest(payload: PredictRequest, request: Request) -> Prediction:
+        forest = request.app.state.forest
+        if forest is None:
+            raise HTTPException(503, "Random Forest is unavailable.")
+        try:
+            return forest.predict(
                 PacketInput(payload.offsets_us, payload.sizes_bytes, payload.directions)
             )
         except InvalidPackets as error:

@@ -76,6 +76,19 @@ def test_progression_matches_separate_predictions_and_checks_model_version():
         assert len(client.post(url, params=params, json=longer).json()) == 8
 
 
+def test_missing_forest_does_not_break_cnn():
+    normalizer = Normalizer(8, (0.0, 0.0), (1.0, 1.0), "i", "s")
+    predictor = Predictor(ModelBundle(PacketCNN().eval(), normalizer, "test"))
+
+    def missing(n):
+        assert n == predictor.n
+        raise FileNotFoundError("missing forest")
+
+    with TestClient(create_app(lambda: predictor, forest_loader=missing)) as client:
+        assert client.post("/api/v1/predict", json=PACKETS).status_code == 200
+        assert client.post("/api/v1/predict/forest", json=PACKETS).status_code == 503
+
+
 @pytest.mark.parametrize("error", [FileNotFoundError("missing.pt"), EOFError("truncated")])
 def test_api_reports_unavailable_bundle(error):
     def missing():

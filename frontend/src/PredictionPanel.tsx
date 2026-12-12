@@ -8,17 +8,19 @@ const percent = new Intl.NumberFormat("ru-RU", {
 });
 
 type Props = {
+  title: string;
+  titleId: string;
   result?: Prediction;
   error?: string;
   isPending: boolean;
 };
 
-export function PredictionPanel({ result, error, isPending }: Props) {
+export function PredictionPanel({ title, titleId, result, error, isPending }: Props) {
   const category = TRAFFIC_CLASSES.find((item) => item === result?.category);
 
   return (
     <>
-      <h2 id="prediction-title">Ответ модели</h2>
+      <h2 id={titleId}>{title}</h2>
       <p className={styles.announcement} role="status" aria-atomic="true">
         {isPending ? "Модель обрабатывает пакеты…" : category ? `Предсказанный тип: ${classLabels[category]}` : ""}
       </p>

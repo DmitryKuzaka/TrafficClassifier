@@ -124,13 +124,19 @@ export async function getModelReadiness(signal?: AbortSignal): Promise<ReadyResp
   return ready;
 }
 
-export async function predictTraffic(packets: PacketSequence, signal?: AbortSignal): Promise<Prediction> {
-  const result = await requestJson<Prediction>("/api/v1/predict", {
+export async function predictTraffic(
+  packets: PacketSequence, signal?: AbortSignal, model: "cnn" | "forest" = "cnn",
+): Promise<Prediction> {
+  const isForest = model === "forest";
+  const result = await requestJson<Prediction>(isForest ? "/api/v1/predict/forest" : "/api/v1/predict", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(packets),
     signal,
-  });
+  }, isForest ? {
+    ...modelErrors,
+    503: "Random Forest недоступен. Проверьте файл модели и перезапустите FastAPI.",
+  } : modelErrors);
 
   if (!isPrediction(result)) {
     throw new Error("API вернул ответ модели в неожиданном формате.");

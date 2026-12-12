@@ -20,7 +20,7 @@ export function App() {
   const requestController = useRef<AbortController | null>(null);
   const prediction = useMutation({
     mutationFn: ({ packets, signal }: { packets: PacketSequence; signal: AbortSignal }) =>
-      predictTraffic(packets, signal),
+      Promise.allSettled([predictTraffic(packets, signal), predictTraffic(packets, signal, "forest")]),
     networkMode: "always",
     onSettled: async (_result, _error, { signal }) => {
       if (signal.aborted) {
@@ -85,7 +85,7 @@ export function App() {
           </div>
 
           <div className={styles.workspace}>
-            <section className={styles.panel} aria-labelledby="packets-title">
+            <section className={`${styles.panel} ${styles.editorPanel}`} aria-labelledby="packets-title">
               <PacketEditor
                 onPredict={requestPrediction}
                 onEdit={clearPrediction}
@@ -93,13 +93,21 @@ export function App() {
               />
             </section>
 
-            <section className={styles.panel} aria-labelledby="prediction-title">
-              <PredictionPanel
-                result={prediction.data}
-                error={prediction.error?.message}
-                isPending={prediction.isPending}
-              />
-            </section>
+            {["1D-CNN", "Random Forest"].map((title, index) => {
+              const answer = prediction.data?.[index];
+              const id = `prediction-title-${index}`;
+              return (
+                <section key={title} className={styles.panel} aria-labelledby={id}>
+                  <PredictionPanel
+                    title={title}
+                    titleId={id}
+                    result={answer?.status === "fulfilled" ? answer.value : undefined}
+                    error={answer?.status === "rejected" ? (answer.reason as Error).message : undefined}
+                    isPending={prediction.isPending}
+                  />
+                </section>
+              );
+            })}
           </div>
         </div>
         {analytics && (

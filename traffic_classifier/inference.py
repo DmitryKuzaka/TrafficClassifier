@@ -50,7 +50,7 @@ class Predictor:
     def predict_many(self, flows: Sequence[PacketInput]) -> list[Prediction]:
         if not flows:
             return []
-        prefixes = [self._encode(packets) for packets in flows]
+        prefixes = [encode_packet_input(packets, self.n) for packets in flows]
         features, masks = zip(*prefixes, strict=True)
         x = torch.from_numpy(np.stack(features))
         mask = torch.from_numpy(np.stack(masks))
@@ -71,16 +71,17 @@ class Predictor:
             )
         ]
 
-    def _encode(self, packets: PacketInput) -> tuple[np.ndarray, np.ndarray]:
-        length = len(packets.offsets_us)
-        if length != len(packets.sizes_bytes) or length != len(packets.directions):
-            raise InvalidPackets("packet arrays must have the same length")
-        if any(
-            type(offset) is not int or not -(2**63) <= offset < 2**63
-            for offset in packets.offsets_us[: self.n]
-        ):
-            raise InvalidPackets("packet offsets must be integer microseconds in Int64 range")
-        return encode_prefix(packets.offsets_us, packets.sizes_bytes, packets.directions, self.n)
+
+def encode_packet_input(packets: PacketInput, n: int) -> tuple[np.ndarray, np.ndarray]:
+    length = len(packets.offsets_us)
+    if length != len(packets.sizes_bytes) or length != len(packets.directions):
+        raise InvalidPackets("packet arrays must have the same length")
+    if any(
+        type(offset) is not int or not -(2**63) <= offset < 2**63
+        for offset in packets.offsets_us[:n]
+    ):
+        raise InvalidPackets("packet offsets must be integer microseconds in Int64 range")
+    return encode_prefix(packets.offsets_us, packets.sizes_bytes, packets.directions, n)
 
 
 def load_predictor(

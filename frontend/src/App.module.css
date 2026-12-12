@@ -113,7 +113,7 @@
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(19rem, 1fr);
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: clamp(0.875rem, 2vw, 1.5rem);
   margin-top: clamp(1.5rem, 4vw, 2.5rem);
@@ -133,7 +133,17 @@
   letter-spacing: -0.02em;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1120px) {
+  .workspace {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .editorPanel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
   }

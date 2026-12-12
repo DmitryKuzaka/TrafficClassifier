@@ -13,15 +13,17 @@ const demo = {
 
 test.use({ channel: "chrome", viewport: { width: 360, height: 900 } });
 
-function isPredictionRequest(request: Request): boolean {
-  return request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/predict";
-}
+const models = [
+  { title: "1D-CNN", path: "/api/v1/predict" },
+  { title: "Random Forest", path: "/api/v1/predict/forest" },
+] as const;
 
-test("На мобильном экране пример проходит через UI и возвращает прогноз CNN", async ({ page }) => {
-  let requests = 0;
+test("На мобильном экране обе модели распознают один и тот же пример", async ({ page }) => {
+  const requests: string[] = [];
   page.on("request", (request) => {
-    if (isPredictionRequest(request)) {
-      requests += 1;
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "POST" && models.some((model) => model.path === path)) {
+      requests.push(path);
     }
   });
 
@@ -34,23 +36,28 @@ test("На мобильном экране пример проходит чер�
   await expect(page.getByRole("group", { name: "Пакет 1" }).getByLabel("Размер, байт")).toBeFocused();
 
   await page.getByRole("button", { name: "Загрузить пример" }).press("Enter");
-  const response = page.waitForResponse((reply) => isPredictionRequest(reply.request()));
+  const responses = models.map(({ path }) => page.waitForResponse((reply) => {
+    const request: Request = reply.request();
+    return request.method() === "POST" && new URL(request.url()).pathname === path;
+  }));
   await predict.press("Enter");
 
-  const reply = await response;
-  expect(reply.status()).toBe(200);
-  expect(reply.request().postDataJSON()).toEqual(demo);
-  const prediction: Prediction = await reply.json();
-  const panel = page.getByRole("region", { name: "Ответ модели" });
-  await expect(panel.getByRole("status")).toHaveText(`Предсказанный тип: ${classLabels[prediction.category]}`);
-  await expect(panel.getByText(`${prediction.observed_packets} из ${prediction.n} пакетов`)).toBeVisible();
-  await expect(panel.getByText(prediction.model_id, { exact: true })).toBeVisible();
-  const scores = panel.getByRole("listitem");
-  await expect(scores).toHaveCount(TRAFFIC_CLASSES.length);
-  for (const [index, category] of TRAFFIC_CLASSES.entries()) {
-    await expect(scores.nth(index)).toContainText(classLabels[category]);
-    await expect(scores.nth(index)).toContainText(percent.format(prediction.scores[category]));
+  const replies = await Promise.all(responses);
+  for (const [model, reply] of models.map((model, index) => [model, replies[index]] as const)) {
+    expect(reply.status()).toBe(200);
+    expect(reply.request().postDataJSON()).toEqual(demo);
+    const prediction: Prediction = await reply.json();
+    const panel = page.getByRole("region", { name: model.title });
+    await expect(panel.getByRole("status")).toHaveText(`Предсказанный тип: ${classLabels[prediction.category]}`);
+    await expect(panel.getByText(`${prediction.observed_packets} из ${prediction.n} пакетов`)).toBeVisible();
+    await expect(panel.getByText(prediction.model_id, { exact: true })).toBeVisible();
+    const scores = panel.getByRole("listitem");
+    await expect(scores).toHaveCount(TRAFFIC_CLASSES.length);
+    for (const [index, category] of TRAFFIC_CLASSES.entries()) {
+      await expect(scores.nth(index)).toContainText(classLabels[category]);
+      await expect(scores.nth(index)).toContainText(percent.format(prediction.scores[category]));
+    }
   }
-  expect(requests).toBe(1);
+  expect(requests.sort()).toEqual(models.map(({ path }) => path).sort());
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
