@@ -36,7 +36,7 @@ test("На мобильном экране обе модели распозна�
   await expect(page.getByRole("group", { name: "Пакет 1" }).getByLabel("Размер, байт")).toBeFocused();
 
   await page.getByRole("button", { name: "Загрузить пример" }).press("Enter");
-  await expect(page.getByText("Известный класс VNAT — Видео")).toBeVisible();
+  await expect(page.getByText("Известный класс загруженных пакетов — Видео")).toBeVisible();
   const responses = models.map(({ path }) => page.waitForResponse((reply) => {
     const request: Request = reply.request();
     return request.method() === "POST" && new URL(request.url()).pathname === path;
@@ -62,7 +62,7 @@ test("На мобильном экране обе модели распозна�
   expect(requests.sort()).toEqual(models.map(({ path }) => path).sort());
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("group", { name: "Пакет 1", exact: true }).getByLabel("Размер, байт").fill("101");
-  await expect(page.getByText(/Известный класс VNAT/)).toHaveCount(0);
+  await expect(page.getByText(/Известный класс загруженных пакетов/)).toHaveCount(0);
 });
 
 test("Длинные примеры отправляются целиком, а обе модели используют первые восемь пакетов", async ({ page }) => {
@@ -72,7 +72,8 @@ test("Длинные примеры отправляются целиком, а 
   const initialResults: Prediction[] = [];
 
   for (const count of [16, 32, 64]) {
-    await picker.selectOption({ label: `Длинный поток · ${count} пакетов` });
+    await picker.selectOption(`long-${count}`);
+    await expect(page.getByText("Ответ выбранного примера — Видео")).toBeVisible();
     await page.getByRole("button", { name: "Загрузить пример" }).click();
     await expect(page.getByRole("group", { name: /^Пакет \d+$/ })).toHaveCount(count);
 
@@ -101,10 +102,16 @@ test("Длинные примеры отправляются целиком, а 
 test("У примера с разными прогнозами виден известный класс VNAT", async ({ page }) => {
   await page.goto(url);
   const picker = page.getByRole("combobox", { name: "Пример из VNAT" });
-  await expect(picker.locator("option")).toHaveCount(7);
+  await expect(picker.locator("option")).toHaveCount(13);
+  for (const number of [1, 2, 3]) {
+    await picker.selectOption({ label: `Видео №${number}` });
+    await expect(page.getByText("Ответ выбранного примера — Видео")).toBeVisible();
+  }
   await picker.selectOption("disagreement");
+  await expect(page.getByText("Ответ выбранного примера — Голосовой звонок")).toBeVisible();
+  await expect(page.getByText(/Известный класс загруженных пакетов/)).toHaveCount(0);
   await page.getByRole("button", { name: "Загрузить пример" }).click();
-  await expect(page.getByText("Известный класс VNAT — Голосовой звонок")).toBeVisible();
+  await expect(page.getByText("Известный класс загруженных пакетов — Голосовой звонок")).toBeVisible();
   await page.getByRole("button", { name: "Распознать", exact: true }).click();
   const cnn = page.getByRole("region", { name: "1D-CNN" }).getByRole("status");
   const forest = page.getByRole("region", { name: "Random Forest" }).getByRole("status");

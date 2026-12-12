@@ -57,8 +57,14 @@ def build_examples() -> list[DemoExample]:
 
     examples = []
     for label, name in enumerate(CLASSES):
-        row = first((data.labels == label) & both_correct & complete_prefix, name)
-        examples.append(example(data, row, cnn.n, name))
+        rows = np.flatnonzero(data.labels == label)
+        rows = rows[np.lexsort((rows, ~complete_prefix[rows], ~both_correct[rows]))]
+        prefixes = data.features[rows, :, : cnn.n].reshape(len(rows), 3 * cnn.n)
+        counts = data.mask[rows, : cnn.n].sum(axis=1)
+        _, unique = np.unique(np.column_stack((prefixes, counts)), axis=0, return_index=True)
+        for number, index in enumerate(np.sort(unique)[:3], start=1):
+            example_id = name if number == 1 else f"{name}-{number}"
+            examples.append(example(data, int(rows[index]), int(counts[index]), example_id))
     voice = CLASSES.index("voice")
     different = (data.labels == voice) & (forest_classes == voice) & (cnn_classes != voice)
     row = first(different & complete_prefix, "disagreement")

@@ -13,16 +13,18 @@ import {
   validatePackets,
 } from "./packetRows";
 import styles from "./PacketEditor.module.css";
-import { classLabels, type TrafficClass } from "./trafficClasses";
+import { classLabels, shortClassLabels, type TrafficClass } from "./trafficClasses";
 
 function exampleLabel(example: DemoExample): string {
+  const category = shortClassLabels[example.category];
   if (example.id === "disagreement") {
-    return "Модели расходятся";
+    return `Модели расходятся · ${category}`;
   }
   if (example.id.startsWith("long-")) {
-    return `Длинный поток · ${example.packets.sizes_bytes.length} пакетов`;
+    return `Длинный поток · ${example.packets.sizes_bytes.length} пакетов · ${category}`;
   }
-  return classLabels[example.category];
+  const number = example.id.split("-")[1] ?? "1";
+  return `${category} №${number}`;
 }
 
 type PacketFieldsProps = {
@@ -204,17 +206,22 @@ export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps
       {examples.isPending && <p className={styles.hint} role="status">Загружаем примеры VNAT…</p>}
       {examples.isError && <p className={styles.hint} role="status">{examples.error.message}</p>}
       {selectedExample && (
-        <div className={styles.examples}>
-          <label>
-            Пример из VNAT
-            <select value={selectedExample.id} onChange={(event) => setExampleId(event.target.value)}>
-              {examples.data?.map((example) => <option key={example.id} value={example.id}>{exampleLabel(example)}</option>)}
-            </select>
-          </label>
-          <button className={styles.demo} type="button" onClick={loadExample}>Загрузить пример</button>
-        </div>
+        <>
+          <div className={styles.examples}>
+            <label>
+              Пример из VNAT
+              <select value={selectedExample.id} onChange={(event) => setExampleId(event.target.value)}>
+                {examples.data?.map((example) => <option key={example.id} value={example.id}>{exampleLabel(example)}</option>)}
+              </select>
+            </label>
+            <button className={styles.demo} type="button" onClick={loadExample}>Загрузить пример</button>
+          </div>
+          <p className={styles.hint} aria-live="polite">
+            Ответ выбранного примера — <strong>{classLabels[selectedExample.category]}</strong>
+          </p>
+        </>
       )}
-      {knownClass && <p className={styles.hint}>Известный класс VNAT — <strong>{classLabels[knownClass]}</strong></p>}
+      {knownClass && <p className={styles.hint}>Известный класс загруженных пакетов — <strong>{classLabels[knownClass]}</strong></p>}
       <p className={styles.hint}>Время каждого пакета отсчитывается от первого.</p>
       <div className={styles.table}>
         <div className={styles.columns} aria-hidden="true">
