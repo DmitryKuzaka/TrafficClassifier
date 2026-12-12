@@ -6,6 +6,7 @@ export type Prediction = components["schemas"]["Prediction"];
 export type CompletedRun = components["schemas"]["CompletedRun"];
 export type RunStatistics = components["schemas"]["PredictionStatistics"];
 export type RunFlow = components["schemas"]["RunFlow"];
+export type TestComparison = components["schemas"]["TestComparison"];
 type ReadyResponse = components["schemas"]["ReadyResponse"];
 
 export const MODEL_READINESS_KEY = ["model-readiness"] as const;
@@ -19,6 +20,27 @@ const analyticsErrors: Record<number, string> = {
   404: "Выбранный запуск больше недоступен. Обновите список запусков.",
   503: "ClickHouse недоступен. Проверьте, запущена ли база, и повторите запрос.",
 };
+
+export async function getTestComparison(signal?: AbortSignal): Promise<TestComparison> {
+  const result = await requestJson<TestComparison>("/api/v1/test-comparison", { signal }, {
+    404: "Отчёт ещё не готов. Сформируйте его командой final_evaluation test из README.",
+  });
+  if (!isCount(result?.n) || result.n === 0 || !isCount(result.flows) || !isCount(result.calls)
+    || !Array.isArray(result.class_order)
+    || !TRAFFIC_CLASSES.every((category, index) => result.class_order[index] === category)) {
+    throw new Error("API вернул сравнение моделей в неожиданном формате.");
+  }
+  for (const model of [result.cnn, result.random_forest]) {
+    if (!Number.isFinite(model?.macro_f1) || model.macro_f1 < 0 || model.macro_f1 > 1
+      || !isCount(model.calls_correct) || model.calls_correct > result.calls
+      || !Array.isArray(model.confusion_matrix) || model.confusion_matrix.length !== TRAFFIC_CLASSES.length
+      || !model.confusion_matrix.every((row) =>
+        Array.isArray(row) && row.length === TRAFFIC_CLASSES.length && row.every(isCount))) {
+      throw new Error("API вернул сравнение моделей в неожиданном формате.");
+    }
+  }
+  return result;
+}
 
 async function requestJson<Result>(
   path: string,

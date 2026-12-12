@@ -22,12 +22,11 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ./artifacts/prefix-study-v1/cnn
-        target: /app/artifacts/prefix-study-v1/cnn
+        source: ./artifacts/prefix-study-v1
+        target: /app/artifacts/prefix-study-v1
         read_only: true
         bind:
           create_host_path: false
-      - ./artifacts/prefix-study-v1/forest:/app/artifacts/prefix-study-v1/forest:ro
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
       interval: 5s

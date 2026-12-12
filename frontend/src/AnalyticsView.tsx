@@ -2,6 +2,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 
 import { getCompletedRuns, getRunStatistics } from "./api/client";
 import { RunSummary } from "./RunSummary";
+import { TestComparisonPanel } from "./TestComparisonPanel";
 import styles from "./AnalyticsView.module.css";
 
 const utcDate = new Intl.DateTimeFormat("ru-RU", {
@@ -34,6 +35,7 @@ export function AnalyticsView({ runId, onRunChange }: Props) {
 
   return (
     <>
+      <TestComparisonPanel />
       <section className={styles.panel} aria-labelledby="runs-title">
         <div className={styles.toolbar}>
           <h2 id="runs-title">Завершённые запуски</h2>

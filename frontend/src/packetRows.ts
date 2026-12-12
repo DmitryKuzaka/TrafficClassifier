@@ -31,6 +31,23 @@ export const examplePackets: readonly PacketRow[] = [
   { id: 2, timeMs: "5,250", sizeBytes: "180", direction: 1 },
 ];
 
+function demoRows(times: number[], sizes: number[], directions: (0 | 1)[]): PacketRow[] {
+  return sizes.map((size, id) => ({
+    id,
+    timeMs: String(times[id]),
+    sizeBytes: String(size),
+    direction: directions[id],
+  }));
+}
+
+export const packetExamples = [
+  { label: "Короткий поток", rows: examplePackets },
+  { label: "Видео", rows: demoRows([0, 33, 57, 88, 121, 146, 168, 209], [60, 80, 450, 120, 240, 300, 60, 200], [1, 0, 0, 0, 1, 0, 1, 0]) },
+  { label: "Голосовой звонок", rows: demoRows([0, 2400, 2900, 5300, 8700, 11800, 17000, 17000.02], [80, 80, 80, 80, 80, 80, 84, 84], [1, 1, 1, 1, 1, 1, 1, 1]) },
+  { label: "Передача файла", rows: demoRows([0, 7, 13, 19], [100, 60, 60, 1200], [1, 1, 1, 0]) },
+  { label: "Модели расходятся", rows: demoRows([0, 10, 16, 33], [60, 60, 120, 450], [1, 0, 0, 1]) },
+];
+
 function toMicroseconds(value: string): number | null {
   const text = value.trim();
   if (!/^(?:\d+|\d*[.,]\d{1,3})$/.test(text)) {

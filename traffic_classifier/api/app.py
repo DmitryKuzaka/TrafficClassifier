@@ -29,6 +29,7 @@ from traffic_classifier.prediction_statistics import (
     prediction_statistics,
     run_flows,
 )
+from traffic_classifier.test_comparison import TestComparison, read_test_comparison
 from traffic_classifier.vnat_groups import PREFIX_LENGTHS
 
 logger = logging.getLogger(__name__)
@@ -181,6 +182,17 @@ def create_app(
         except (ClickHouseError, OSError, RuntimeError, ValueError) as error:
             logger.warning("Could not list completed prediction runs: %s", error)
             raise HTTPException(503, "ClickHouse prediction runs are unavailable.") from error
+
+    @app.get(
+        "/api/v1/test-comparison",
+        responses={404: {"description": "Frozen test results unavailable"}},
+    )
+    def test_comparison() -> TestComparison:
+        try:
+            return read_test_comparison()
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            logger.warning("Could not read the frozen test report: %s", error)
+            raise HTTPException(404, "Frozen test results are unavailable.") from error
 
     @app.get(
         "/api/v1/runs/{run_id}/flows",

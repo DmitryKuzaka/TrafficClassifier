@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -6,9 +9,64 @@ from traffic_classifier.inference import Predictor
 from traffic_classifier.ml.cnn import PacketCNN
 from traffic_classifier.ml.model_bundle import ModelBundle
 from traffic_classifier.ml.normalization import Normalizer
+from traffic_classifier.test_comparison import read_test_comparison
 from traffic_classifier.vnat_groups import CLASSES
 
 PACKETS = {"offsets_us": [0, 2000, 5250], "sizes_bytes": [100, 300, 180], "directions": [1, 0, 1]}
+
+
+def test_comparison_reads_frozen_test_metrics_and_rejects_mismatched_report(tmp_path, monkeypatch):
+    protocol = tmp_path / "protocol.json"
+    protocol.write_text(
+        json.dumps(
+            {
+                "selected_cnn_n": 8,
+                "manifest_sha256": "m",
+                "test_rules": {"flows": 3, "support_by_class": {"voice": 1}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    report_file = tmp_path / "test.json"
+    metrics = {"support": 3, "class_order": list(CLASSES)}
+    report = {
+        "split": "test",
+        "manifest_sha256": "m",
+        "selected_cnn_n": 8,
+        "protocol_sha256": hashlib.sha256(protocol.read_bytes()).hexdigest(),
+        "lengths": {
+            "8": {
+                "cnn": {
+                    "all": {
+                        **metrics,
+                        "macro_f1": 0.6,
+                        "confusion_matrix": [[1, 0, 0], [1, 0, 0], [0, 0, 1]],
+                    }
+                },
+                "random_forest": {
+                    "all": {
+                        **metrics,
+                        "macro_f1": 1.0,
+                        "confusion_matrix": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                    }
+                },
+            }
+        },
+    }
+    report_file.write_text(json.dumps(report), encoding="utf-8")
+    monkeypatch.setattr(
+        api, "read_test_comparison", lambda: read_test_comparison(report_file, protocol)
+    )
+    with TestClient(create_app(lambda: None)) as client:
+        response = client.get("/api/v1/test-comparison")
+        assert response.status_code == 200
+        comparison = response.json()
+        assert (comparison["n"], comparison["flows"], comparison["calls"]) == (8, 3, 1)
+        assert comparison["cnn"]["calls_correct"] == 0
+        assert comparison["random_forest"]["calls_correct"] == 1
+        report["split"] = "validation"
+        report_file.write_text(json.dumps(report), encoding="utf-8")
+        assert client.get("/api/v1/test-comparison").status_code == 404
 
 
 def test_api_loads_model_once_and_reports_prediction():
@@ -122,3 +180,6 @@ def test_frontend_mount_is_optional_and_preserves_api(tmp_path):
         assert client.get("/docs").status_code == 200
         assert client.get("/ready").status_code == 503
         assert "/api/v1/runs" in client.get("/openapi.json").json()["paths"]
+
+
+from traffic_classifier.api import app as api

@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/test-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Test Comparison */
+        get: operations["test_comparison_api_v1_test_comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/flows": {
         parameters: {
             query?: never;
@@ -273,6 +290,28 @@ export interface components {
                 [key: string]: number;
             };
             packets: components["schemas"]["FlowPackets"];
+        };
+        /** TestComparison */
+        TestComparison: {
+            /** N */
+            n: number;
+            /** Flows */
+            flows: number;
+            /** Calls */
+            calls: number;
+            /** Class Order */
+            class_order: ("video" | "voice" | "file_transfer")[];
+            cnn: components["schemas"]["TestModelResult"];
+            random_forest: components["schemas"]["TestModelResult"];
+        };
+        /** TestModelResult */
+        TestModelResult: {
+            /** Macro F1 */
+            macro_f1: number;
+            /** Calls Correct */
+            calls_correct: number;
+            /** Confusion Matrix */
+            confusion_matrix: number[][];
         };
         /** Totals */
         Totals: {
@@ -467,6 +506,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CompletedRun"][];
                 };
+            };
+        };
+    };
+    test_comparison_api_v1_test_comparison_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestComparison"];
+                };
+            };
+            /** @description Frozen test results unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

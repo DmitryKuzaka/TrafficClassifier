@@ -5,7 +5,7 @@ import type { PacketSequence } from "./api/client";
 
 import {
   blankPacket,
-  examplePackets,
+  packetExamples,
   MAX_PACKETS,
   type PacketRow,
   type RowErrors,
@@ -101,6 +101,7 @@ type PacketEditorProps = {
 
 export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps) {
   const [rows, setRows] = useState<readonly PacketRow[]>(() => [blankPacket(0, true)]);
+  const [example, setExample] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const nextId = useRef(1);
@@ -116,6 +117,7 @@ export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps
   }, [rows]);
 
   function loadExample() {
+    const examplePackets = packetExamples[example].rows;
     onEdit();
     nextId.current = examplePackets.length;
     setSubmitted(false);
@@ -174,9 +176,15 @@ export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps
     <form className={styles.editor} ref={form} onSubmit={submit} noValidate>
       <div className={styles.heading}>
         <h2 id="packets-title">Пакеты потока</h2>
-        <button className={styles.demo} type="button" onClick={loadExample}>
-          Загрузить пример
-        </button>
+      </div>
+      <div className={styles.examples}>
+        <label>
+          Синтетический пример
+          <select value={example} onChange={(event) => setExample(Number(event.target.value))}>
+            {packetExamples.map(({ label }, index) => <option key={label} value={index}>{label}</option>)}
+          </select>
+        </label>
+        <button className={styles.demo} type="button" onClick={loadExample}>Загрузить пример</button>
       </div>
       <p className={styles.hint}>Время каждого пакета отсчитывается от первого.</p>
       <div className={styles.table}>
