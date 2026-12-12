@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo-examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Demo Examples */
+        get: operations["demo_examples_api_v1_demo_examples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/test-comparison": {
         parameters: {
             query?: never;
@@ -159,6 +176,17 @@ export interface components {
              * Format: date-time
              */
             completed_at: string;
+        };
+        /** DemoExample */
+        DemoExample: {
+            /** Id */
+            id: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "video" | "voice" | "file_transfer";
+            packets: components["schemas"]["FlowPackets"];
         };
         /** FlowPackets */
         FlowPackets: {
@@ -506,6 +534,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CompletedRun"][];
                 };
+            };
+        };
+    };
+    demo_examples_api_v1_demo_examples_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoExample"][];
+                };
+            };
+            /** @description VNAT examples unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,15 +1,10 @@
 import { expect, type Request, test } from "@playwright/test";
 
-import type { Prediction } from "../src/api/client";
+import type { DemoExample, Prediction } from "../src/api/client";
 import { classLabels, TRAFFIC_CLASSES } from "../src/trafficClasses";
 
 const url = process.env.TRAFFICCLASSIFIER_WEB_URL || "http://127.0.0.1:8000/app/";
 const percent = new Intl.NumberFormat("ru-RU", { style: "percent", maximumFractionDigits: 1 });
-const demo = {
-  offsets_us: [0, 2000, 5250],
-  sizes_bytes: [100, 300, 180],
-  directions: [1, 0, 1],
-};
 
 test.use({ channel: "chrome", viewport: { width: 360, height: 900 } });
 
@@ -29,6 +24,11 @@ test("На мобильном экране обе модели распозна�
 
   await page.goto(url);
   await expect(page.getByText("Модель готова", { exact: true })).toBeVisible();
+  const demoResponse = await page.request.get(new URL("/api/v1/demo-examples", url).href);
+  expect(demoResponse.ok()).toBe(true);
+  const demos: DemoExample[] = await demoResponse.json();
+  const demo = demos.find((example) => example.id === "video")!;
+  await page.getByRole("combobox", { name: "Пример из VNAT" }).selectOption(demo.id);
 
   const predict = page.getByRole("button", { name: "Распознать", exact: true });
   await predict.click();
@@ -36,6 +36,7 @@ test("На мобильном экране обе модели распозна�
   await expect(page.getByRole("group", { name: "Пакет 1" }).getByLabel("Размер, байт")).toBeFocused();
 
   await page.getByRole("button", { name: "Загрузить пример" }).press("Enter");
+  await expect(page.getByText("Известный класс VNAT — Видео")).toBeVisible();
   const responses = models.map(({ path }) => page.waitForResponse((reply) => {
     const request: Request = reply.request();
     return request.method() === "POST" && new URL(request.url()).pathname === path;
@@ -45,7 +46,7 @@ test("На мобильном экране обе модели распозна�
   const replies = await Promise.all(responses);
   for (const [model, reply] of models.map((model, index) => [model, replies[index]] as const)) {
     expect(reply.status()).toBe(200);
-    expect(reply.request().postDataJSON()).toEqual(demo);
+    expect(reply.request().postDataJSON()).toEqual(demo.packets);
     const prediction: Prediction = await reply.json();
     const panel = page.getByRole("region", { name: model.title });
     await expect(panel.getByRole("status")).toHaveText(`Предсказанный тип: ${classLabels[prediction.category]}`);
@@ -60,12 +61,14 @@ test("На мобильном экране обе модели распозна�
   }
   expect(requests.sort()).toEqual(models.map(({ path }) => path).sort());
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("group", { name: "Пакет 1", exact: true }).getByLabel("Размер, байт").fill("101");
+  await expect(page.getByText(/Известный класс VNAT/)).toHaveCount(0);
 });
 
 test("Длинные примеры отправляются целиком, а обе модели используют первые восемь пакетов", async ({ page }) => {
   await page.goto(url);
   await expect(page.getByText("Модель готова", { exact: true })).toBeVisible();
-  const picker = page.getByRole("combobox", { name: "Синтетический пример" });
+  const picker = page.getByRole("combobox", { name: "Пример из VNAT" });
   const initialResults: Prediction[] = [];
 
   for (const count of [16, 32, 64]) {
@@ -93,4 +96,18 @@ test("Длинные примеры отправляются целиком, а 
       }
     }
   }
+});
+
+test("У примера с разными прогнозами виден известный класс VNAT", async ({ page }) => {
+  await page.goto(url);
+  const picker = page.getByRole("combobox", { name: "Пример из VNAT" });
+  await expect(picker.locator("option")).toHaveCount(7);
+  await picker.selectOption("disagreement");
+  await page.getByRole("button", { name: "Загрузить пример" }).click();
+  await expect(page.getByText("Известный класс VNAT — Голосовой звонок")).toBeVisible();
+  await page.getByRole("button", { name: "Распознать", exact: true }).click();
+  const cnn = page.getByRole("region", { name: "1D-CNN" }).getByRole("status");
+  const forest = page.getByRole("region", { name: "Random Forest" }).getByRole("status");
+  await expect(forest).toHaveText("Предсказанный тип: Голосовой звонок");
+  await expect(cnn).toHaveText(/^Предсказанный тип: (Видео|Передача файла)$/);
 });

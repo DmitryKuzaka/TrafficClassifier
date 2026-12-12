@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from traffic_classifier.clickhouse_client import connect
+from traffic_classifier.demo_examples import DemoExample, read_demo_examples
 from traffic_classifier.forest_inference import ForestPredictor, load_forest_predictor
 from traffic_classifier.inference import PacketInput, Prediction, Predictor, load_predictor
 from traffic_classifier.ml.dataset import MAX_PACKETS
@@ -182,6 +183,14 @@ def create_app(
         except (ClickHouseError, OSError, RuntimeError, ValueError) as error:
             logger.warning("Could not list completed prediction runs: %s", error)
             raise HTTPException(503, "ClickHouse prediction runs are unavailable.") from error
+
+    @app.get("/api/v1/demo-examples", responses={404: {"description": "VNAT examples unavailable"}})
+    def demo_examples() -> list[DemoExample]:
+        try:
+            return read_demo_examples()
+        except (OSError, ValueError) as error:
+            logger.warning("Could not read the VNAT examples: %s", error)
+            raise HTTPException(404, "VNAT examples are unavailable.") from error
 
     @app.get(
         "/api/v1/test-comparison",

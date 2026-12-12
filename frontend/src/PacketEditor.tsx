@@ -1,17 +1,29 @@
+import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import type { PacketSequence } from "./api/client";
+import { getDemoExamples, type DemoExample, type PacketSequence } from "./api/client";
 
 import {
   blankPacket,
-  packetExamples,
+  rowsFromPackets,
   MAX_PACKETS,
   type PacketRow,
   type RowErrors,
   validatePackets,
 } from "./packetRows";
 import styles from "./PacketEditor.module.css";
+import { classLabels, type TrafficClass } from "./trafficClasses";
+
+function exampleLabel(example: DemoExample): string {
+  if (example.id === "disagreement") {
+    return "Модели расходятся";
+  }
+  if (example.id.startsWith("long-")) {
+    return `Длинный поток · ${example.packets.sizes_bytes.length} пакетов`;
+  }
+  return classLabels[example.category];
+}
 
 type PacketFieldsProps = {
   index: number;
@@ -101,7 +113,10 @@ type PacketEditorProps = {
 
 export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps) {
   const [rows, setRows] = useState<readonly PacketRow[]>(() => [blankPacket(0, true)]);
-  const [example, setExample] = useState(0);
+  const [exampleId, setExampleId] = useState("");
+  const [knownClass, setKnownClass] = useState<TrafficClass | null>(null);
+  const examples = useQuery({ queryKey: ["vnat-examples"], queryFn: ({ signal }) => getDemoExamples(signal), retry: false });
+  const selectedExample = examples.data?.find((example) => example.id === exampleId) ?? examples.data?.[0];
   const [submitted, setSubmitted] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const nextId = useRef(1);
@@ -117,37 +132,46 @@ export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps
   }, [rows]);
 
   function loadExample() {
-    const examplePackets = packetExamples[example].rows;
+    if (!selectedExample) {
+      return;
+    }
+    const examplePackets = rowsFromPackets(selectedExample.packets);
     onEdit();
     nextId.current = examplePackets.length;
     setSubmitted(false);
+    setKnownClass(selectedExample.category);
     setRows(examplePackets);
+  }
+
+  function editPackets() {
+    setKnownClass(null);
+    onEdit();
   }
 
   function addPacket() {
     if (rows.length >= MAX_PACKETS) {
       return;
     }
-    onEdit();
+    editPackets();
     const id = nextId.current++;
     pendingFocus.current = `time-${id}`;
     setRows((current) => [...current, blankPacket(id)]);
   }
 
   function updatePacket(id: number, patch: Partial<PacketRow>) {
-    onEdit();
+    editPackets();
     setRows((current) => current.map((row) => row.id === id ? { ...row, ...patch } : row));
   }
 
   function removePacket(index: number) {
-    onEdit();
+    editPackets();
     const target = rows[index + 1] ?? rows[index - 1];
     pendingFocus.current = `size-${target.id}`;
     setRows((current) => current.filter((_, position) => position !== index));
   }
 
   function clearPackets() {
-    onEdit();
+    editPackets();
     nextId.current = 1;
     pendingFocus.current = "size-0";
     setSubmitted(false);
@@ -177,15 +201,20 @@ export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps
       <div className={styles.heading}>
         <h2 id="packets-title">Пакеты потока</h2>
       </div>
-      <div className={styles.examples}>
-        <label>
-          Синтетический пример
-          <select value={example} onChange={(event) => setExample(Number(event.target.value))}>
-            {packetExamples.map(({ label }, index) => <option key={label} value={index}>{label}</option>)}
-          </select>
-        </label>
-        <button className={styles.demo} type="button" onClick={loadExample}>Загрузить пример</button>
-      </div>
+      {examples.isPending && <p className={styles.hint} role="status">Загружаем примеры VNAT…</p>}
+      {examples.isError && <p className={styles.hint} role="status">{examples.error.message}</p>}
+      {selectedExample && (
+        <div className={styles.examples}>
+          <label>
+            Пример из VNAT
+            <select value={selectedExample.id} onChange={(event) => setExampleId(event.target.value)}>
+              {examples.data?.map((example) => <option key={example.id} value={example.id}>{exampleLabel(example)}</option>)}
+            </select>
+          </label>
+          <button className={styles.demo} type="button" onClick={loadExample}>Загрузить пример</button>
+        </div>
+      )}
+      {knownClass && <p className={styles.hint}>Известный класс VNAT — <strong>{classLabels[knownClass]}</strong></p>}
       <p className={styles.hint}>Время каждого пакета отсчитывается от первого.</p>
       <div className={styles.table}>
         <div className={styles.columns} aria-hidden="true">

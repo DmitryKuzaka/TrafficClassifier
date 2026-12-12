@@ -7,6 +7,7 @@ export type CompletedRun = components["schemas"]["CompletedRun"];
 export type RunStatistics = components["schemas"]["PredictionStatistics"];
 export type RunFlow = components["schemas"]["RunFlow"];
 export type TestComparison = components["schemas"]["TestComparison"];
+export type DemoExample = components["schemas"]["DemoExample"];
 type ReadyResponse = components["schemas"]["ReadyResponse"];
 
 export const MODEL_READINESS_KEY = ["model-readiness"] as const;
@@ -20,6 +21,16 @@ const analyticsErrors: Record<number, string> = {
   404: "Выбранный запуск больше недоступен. Обновите список запусков.",
   503: "ClickHouse недоступен. Проверьте, запущена ли база, и повторите запрос.",
 };
+
+export async function getDemoExamples(signal?: AbortSignal): Promise<DemoExample[]> {
+  const examples = await requestJson<DemoExample[]>("/api/v1/demo-examples", { signal }, {
+    404: "Примеры VNAT ещё не подготовлены. Пакеты можно ввести вручную.",
+  });
+  if (!Array.isArray(examples)) {
+    throw new Error("API вернул примеры VNAT в неожиданном формате.");
+  }
+  return examples;
+}
 
 export async function getTestComparison(signal?: AbortSignal): Promise<TestComparison> {
   const result = await requestJson<TestComparison>("/api/v1/test-comparison", { signal }, {
