@@ -102,7 +102,7 @@ function FlowDetails({ flow, modelId }: { flow: RunFlow; modelId: string }) {
         </table>
       </div>
       <section aria-labelledby="progression-title">
-        <h4 id="progression-title">Прогноз после каждого пакета</h4>
+        <h4 id="progression-title">Как менялся прогноз 1D‑CNN</h4>
         {progression.isPending && <p role="status">Считаем оценки…</p>}
         {progression.isError && <p role="alert">{progression.error.message} <button type="button" onClick={() => void progression.refetch()}>Повторить</button></p>}
         {progression.data && (
