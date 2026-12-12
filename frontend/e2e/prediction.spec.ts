@@ -61,3 +61,36 @@ test("На мобильном экране обе модели распозна�
   expect(requests.sort()).toEqual(models.map(({ path }) => path).sort());
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("Длинные примеры отправляются целиком, а обе модели используют первые восемь пакетов", async ({ page }) => {
+  await page.goto(url);
+  await expect(page.getByText("Модель готова", { exact: true })).toBeVisible();
+  const picker = page.getByRole("combobox", { name: "Синтетический пример" });
+  const initialResults: Prediction[] = [];
+
+  for (const count of [16, 32, 64]) {
+    await picker.selectOption({ label: `Длинный поток · ${count} пакетов` });
+    await page.getByRole("button", { name: "Загрузить пример" }).click();
+    await expect(page.getByRole("group", { name: /^Пакет \d+$/ })).toHaveCount(count);
+
+    const responses = models.map(({ path }) => page.waitForResponse((response) =>
+      response.request().method() === "POST" && new URL(response.url()).pathname === path));
+    await page.getByRole("button", { name: "Распознать", exact: true }).click();
+    const replies = await Promise.all(responses);
+    for (const [index, reply] of replies.entries()) {
+      expect(reply.status()).toBe(200);
+      expect(reply.request().postDataJSON().sizes_bytes).toHaveLength(count);
+      const prediction: Prediction = await reply.json();
+      expect(prediction.observed_packets).toBe(8);
+      await expect(page.getByRole("region", { name: models[index].title }).getByText("8 из 8 пакетов")).toBeVisible();
+      if (count === 16) {
+        initialResults.push(prediction);
+      } else {
+        expect(prediction.category).toBe(initialResults[index].category);
+        for (const category of TRAFFIC_CLASSES) {
+          expect(prediction.scores[category]).toBeCloseTo(initialResults[index].scores[category], 8);
+        }
+      }
+    }
+  }
+});

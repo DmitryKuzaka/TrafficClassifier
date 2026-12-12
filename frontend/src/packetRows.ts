@@ -40,12 +40,29 @@ function demoRows(times: number[], sizes: number[], directions: (0 | 1)[]): Pack
   }));
 }
 
+// Short bursts of data separated by a pause, with a small packet in the reverse direction.
+const burstSizes = [84, 1250, 1440, 1380, 84, 1210, 1440, 560];
+const longExampleRows = Array.from({ length: MAX_PACKETS }, (_, id): PacketRow => {
+  const burst = Math.floor(id / burstSizes.length);
+  const position = id % burstSizes.length;
+  return {
+    id,
+    timeMs: String(burst * 75 + position * 3),
+    sizeBytes: String(burstSizes[position]),
+    direction: position === 0 || position === 4 ? 1 : 0,
+  };
+});
+
 export const packetExamples = [
   { label: "Короткий поток", rows: examplePackets },
   { label: "Видео", rows: demoRows([0, 33, 57, 88, 121, 146, 168, 209], [60, 80, 450, 120, 240, 300, 60, 200], [1, 0, 0, 0, 1, 0, 1, 0]) },
   { label: "Голосовой звонок", rows: demoRows([0, 2400, 2900, 5300, 8700, 11800, 17000, 17000.02], [80, 80, 80, 80, 80, 80, 84, 84], [1, 1, 1, 1, 1, 1, 1, 1]) },
   { label: "Передача файла", rows: demoRows([0, 7, 13, 19], [100, 60, 60, 1200], [1, 1, 1, 0]) },
   { label: "Модели расходятся", rows: demoRows([0, 10, 16, 33], [60, 60, 120, 450], [1, 0, 0, 1]) },
+  ...[16, 32, MAX_PACKETS].map((count) => ({
+    label: `Длинный поток · ${count} пакетов`,
+    rows: longExampleRows.slice(0, count),
+  })),
 ];
 
 function toMicroseconds(value: string): number | null {
