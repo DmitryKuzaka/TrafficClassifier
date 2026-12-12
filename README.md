@@ -28,7 +28,7 @@
 
 ## Запуск с готовыми моделями
 
-GitHub содержит исходный код и команды для воспроизведения эксперимента. Для запуска с готовыми моделями положи следующие файлы в корень клона с сохранением путей:
+Для запуска с готовыми моделями положи следующие файлы в корень клона с сохранением путей:
 
 | Файл | Назначение |
 |---|---|
@@ -37,8 +37,6 @@ GitHub содержит исходный код и команды для вос�
 | `artifacts/prefix-study-v1/forest/n8.joblib` | Обученный Random Forest |
 | `artifacts/prefix-study-v1/demo-examples.json` | Размеченные примеры в форме |
 | `artifacts/prefix-study-v1/test.json` | Сравнение моделей на отложенном тесте |
-
-Если этих файлов ещё нет, их можно получить по разделу [«Воспроизведение эксперимента»](#воспроизведение-эксперимента).
 
 В Windows запусти Docker Desktop. Из корня проекта создай `.env` из шаблона, если его ещё нет:
 
@@ -53,34 +51,6 @@ docker compose up -d --wait --build
 ```
 
 Открой [веб-интерфейс](http://127.0.0.1:8000/app/). Порт задаётся через `TRAFFICCLASSIFIER_PORT` в `.env`, по умолчанию используется 8000. Для исторических запусков нужен импорт VNAT в ClickHouse. Классификация вручную и просмотр готовых результатов теста доступны сразу после запуска с соответствующими файлами.
-
-## Воспроизведение эксперимента
-
-Понадобятся Python 3.13, `uv` и Docker Compose. Скачай `VNAT_Dataframe_release_1.h5` с [официальной страницы VNAT](https://www.ll.mit.edu/r-d/datasets/vpnnonvpn-network-application-traffic-dataset-vnat) и положи его в `data/`. После настройки `.env` выполни из корня проекта:
-
-```powershell
-uv sync --locked
-docker compose up -d --wait clickhouse
-uv run --locked -m traffic_classifier.import_vnat data/VNAT_Dataframe_release_1.h5
-uv run --locked -m traffic_classifier.ml.vnat_split
-uv run --locked -m traffic_classifier.ml.dataset
-uv run --locked -m traffic_classifier.ml.normalization
-uv run --locked -m traffic_classifier.ml.prefix_study
-uv run --locked -m traffic_classifier.ml.forest_study
-uv run --locked -m traffic_classifier.ml.final_evaluation freeze
-uv run --locked -m traffic_classifier.ml.final_evaluation test
-uv run --locked -m traffic_classifier.ml.study_plot
-uv run --locked -m traffic_classifier.demo_examples
-```
-
-Команда `freeze` сохраняет протокол выбранной модели. Команда `test` проверяет зафиксированные модели на отложенных захватах. Модели, метрики, графики и демопримеры сохраняются в `artifacts/prefix-study-v1/`.
-
-Чтобы заполнить блок «Исторические запуски VNAT» после импорта, выполни пакетное распознавание:
-
-```powershell
-uv run --locked -m traffic_classifier.batch_predictions --limit 64
-uv run --locked -m traffic_classifier.batch_predictions --limit 256
-```
 
 ## Архитектура
 
@@ -102,9 +72,10 @@ FastAPI принимает признаки и возвращает прогно
 
 ## Разработка и проверки
 
-Для запуска приложения напрямую нужны Node.js 24 и Python-окружение из предыдущего раздела.
+Для запуска приложения напрямую нужны Node.js 24, Python 3.13 и `uv`.
 
 ```powershell
+uv sync --locked
 npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run build
 uv run --locked uvicorn traffic_classifier.api.app:app --host 127.0.0.1 --port 8000
