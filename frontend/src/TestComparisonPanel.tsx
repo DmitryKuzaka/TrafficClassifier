@@ -6,6 +6,8 @@ import panel from "./AnalyticsView.module.css";
 import chart from "./RunSummary.module.css";
 
 const integer = new Intl.NumberFormat("ru-RU");
+const plurals = new Intl.PluralRules("ru-RU");
+const flowForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: "поток", few: "потока" };
 const percent = new Intl.NumberFormat("ru-RU", { style: "percent", maximumFractionDigits: 2 });
 
 export function TestComparisonPanel() {
@@ -19,7 +21,10 @@ export function TestComparisonPanel() {
   return (
     <section className={panel.panel} aria-labelledby="test-comparison-title">
       <div className={panel.toolbar}>
-        <h2 id="test-comparison-title">Сравнение моделей на тестовой выборке</h2>
+        <h2 id="test-comparison-title">
+          Качество на отложенном тесте
+          {result && ` · ${integer.format(result.flows)} ${flowForms[plurals.select(result.flows)] ?? "потоков"}`}
+        </h2>
         {comparison.isError && <button type="button" onClick={() => void comparison.refetch()}>Повторить</button>}
       </div>
       {comparison.isPending && <p role="status">Загружаем результаты теста…</p>}
@@ -27,7 +32,7 @@ export function TestComparisonPanel() {
       {result && (
         <>
           <p className={chart.axis}>
-            VNAT · {integer.format(result.flows)} отложенных потоков · до {result.n} пакетов на поток
+            VNAT · до {result.n} пакетов на поток
           </p>
           <p className={chart.axis} id="test-matrix-axes">
             В матрицах строки — известный класс, столбцы — прогноз.

@@ -38,7 +38,7 @@ export function AnalyticsView({ runId, onRunChange }: Props) {
       <TestComparisonPanel />
       <section className={styles.panel} aria-labelledby="runs-title">
         <div className={styles.toolbar}>
-          <h2 id="runs-title">Завершённые запуски</h2>
+          <h2 id="runs-title">Исторические запуски VNAT</h2>
           {!runs.isPending && (
             <button type="button" onClick={() => void runs.refetch()} disabled={runs.isFetching}>
               Обновить список

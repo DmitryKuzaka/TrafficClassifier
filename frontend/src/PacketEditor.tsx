@@ -109,14 +109,14 @@ function focusField(form: HTMLFormElement | null, name: string) {
 
 type PacketEditorProps = {
   onPredict: (packets: PacketSequence) => void;
-  onEdit: () => void;
+  onPacketsChange: (knownClass: TrafficClass | null) => void;
+  packetWindow?: number;
   isPending: boolean;
 };
 
-export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps) {
+export function PacketEditor({ onPredict, onPacketsChange, packetWindow, isPending }: PacketEditorProps) {
   const [rows, setRows] = useState<readonly PacketRow[]>(() => [blankPacket(0, true)]);
   const [exampleId, setExampleId] = useState("");
-  const [knownClass, setKnownClass] = useState<TrafficClass | null>(null);
   const examples = useQuery({ queryKey: ["vnat-examples"], queryFn: ({ signal }) => getDemoExamples(signal), retry: false });
   const selectedExample = examples.data?.find((example) => example.id === exampleId) ?? examples.data?.[0];
   const [submitted, setSubmitted] = useState(false);
@@ -138,42 +138,36 @@ export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps
       return;
     }
     const examplePackets = rowsFromPackets(selectedExample.packets);
-    onEdit();
+    onPacketsChange(selectedExample.category);
     nextId.current = examplePackets.length;
     setSubmitted(false);
-    setKnownClass(selectedExample.category);
     setRows(examplePackets);
-  }
-
-  function editPackets() {
-    setKnownClass(null);
-    onEdit();
   }
 
   function addPacket() {
     if (rows.length >= MAX_PACKETS) {
       return;
     }
-    editPackets();
+    onPacketsChange(null);
     const id = nextId.current++;
     pendingFocus.current = `time-${id}`;
     setRows((current) => [...current, blankPacket(id)]);
   }
 
   function updatePacket(id: number, patch: Partial<PacketRow>) {
-    editPackets();
+    onPacketsChange(null);
     setRows((current) => current.map((row) => row.id === id ? { ...row, ...patch } : row));
   }
 
   function removePacket(index: number) {
-    editPackets();
+    onPacketsChange(null);
     const target = rows[index + 1] ?? rows[index - 1];
     pendingFocus.current = `size-${target.id}`;
     setRows((current) => current.filter((_, position) => position !== index));
   }
 
   function clearPackets() {
-    editPackets();
+    onPacketsChange(null);
     nextId.current = 1;
     pendingFocus.current = "size-0";
     setSubmitted(false);
@@ -203,6 +197,7 @@ export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps
       <div className={styles.heading}>
         <h2 id="packets-title">Пакеты потока</h2>
       </div>
+      {packetWindow && <p className={styles.hint}>Обе модели используют до {packetWindow} первых пакетов.</p>}
       {examples.isPending && <p className={styles.hint} role="status">Загружаем примеры VNAT…</p>}
       {examples.isError && <p className={styles.hint} role="status">{examples.error.message}</p>}
       {selectedExample && (
@@ -221,7 +216,6 @@ export function PacketEditor({ onPredict, onEdit, isPending }: PacketEditorProps
           </p>
         </>
       )}
-      {knownClass && <p className={styles.hint}>Известный класс загруженных пакетов — <strong>{classLabels[knownClass]}</strong></p>}
       <p className={styles.hint}>Время каждого пакета отсчитывается от первого.</p>
       <div className={styles.table}>
         <div className={styles.columns} aria-hidden="true">

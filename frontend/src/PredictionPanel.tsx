@@ -1,5 +1,5 @@
 import type { Prediction } from "./api/client";
-import { classLabels, TRAFFIC_CLASSES } from "./trafficClasses";
+import { classLabels, TRAFFIC_CLASSES, type TrafficClass } from "./trafficClasses";
 import styles from "./PredictionPanel.module.css";
 
 const percent = new Intl.NumberFormat("ru-RU", {
@@ -11,11 +11,12 @@ type Props = {
   title: string;
   titleId: string;
   result?: Prediction;
+  knownClass: TrafficClass | null;
   error?: string;
   isPending: boolean;
 };
 
-export function PredictionPanel({ title, titleId, result, error, isPending }: Props) {
+export function PredictionPanel({ title, titleId, result, knownClass, error, isPending }: Props) {
   const category = TRAFFIC_CLASSES.find((item) => item === result?.category);
 
   return (
@@ -39,6 +40,14 @@ export function PredictionPanel({ title, titleId, result, error, isPending }: Pr
             <span>Предсказанный тип</span>
             <strong>{classLabels[category]}</strong>
           </div>
+          {knownClass && (
+            <p className={styles.verdict}>
+              <span>Класс VNAT — <strong>{classLabels[knownClass]}</strong></span>
+              <span data-correct={category === knownClass}>
+                {category === knownClass ? "Совпало" : "Ошибка"}
+              </span>
+            </p>
+          )}
           <h3 className={styles.scoreHeading}>Оценки классов</h3>
           <ul className={styles.scores}>
             {TRAFFIC_CLASSES.map((item) => {

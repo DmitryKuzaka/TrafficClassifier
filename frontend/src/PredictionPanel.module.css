@@ -129,3 +129,23 @@
   font-size: 0.73rem;
   overflow-wrap: anywhere;
 }
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.3rem;
+  row-gap: 0.4rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.verdict [data-correct] {
+  margin-left: auto;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.verdict [data-correct="true"] {
+  color: var(--accent);
+}

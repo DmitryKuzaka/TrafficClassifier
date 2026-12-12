@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { AnalyticsView } from "./AnalyticsView";
 import { MODEL_READINESS_KEY, type PacketSequence, predictTraffic } from "./api/client";
-import { ModelStatus } from "./ModelStatus";
+import { ModelStatus, useModelReadiness } from "./ModelStatus";
 import { PacketEditor } from "./PacketEditor";
 import { PredictionPanel } from "./PredictionPanel";
+import type { TrafficClass } from "./trafficClasses";
 import styles from "./App.module.css";
 
 function getSection() {
@@ -15,7 +16,9 @@ function getSection() {
 export function App() {
   const [section, setSection] = useState(getSection);
   const [runId, setRunId] = useState<string | null>(null);
+  const [knownClass, setKnownClass] = useState<TrafficClass | null>(null);
   const analytics = section === "analytics";
+  const readiness = useModelReadiness();
   const queryClient = useQueryClient();
   const requestController = useRef<AbortController | null>(null);
   const prediction = useMutation({
@@ -51,9 +54,10 @@ export function App() {
     prediction.mutate({ packets, signal: controller.signal });
   }
 
-  function clearPrediction() {
+  function changePackets(category: TrafficClass | null) {
     requestController.current?.abort();
     requestController.current = null;
+    setKnownClass(category);
     prediction.reset();
   }
 
@@ -73,7 +77,7 @@ export function App() {
             <a href="#recognition" aria-current={!analytics ? "page" : undefined}>Распознавание</a>
             <a href="#analytics" aria-current={analytics ? "page" : undefined}>Аналитика</a>
           </nav>
-          <ModelStatus />
+          <ModelStatus readiness={readiness} />
         </div>
       </header>
 
@@ -88,7 +92,8 @@ export function App() {
             <section className={`${styles.panel} ${styles.editorPanel}`} aria-labelledby="packets-title">
               <PacketEditor
                 onPredict={requestPrediction}
-                onEdit={clearPrediction}
+                onPacketsChange={changePackets}
+                packetWindow={readiness.data?.n}
                 isPending={prediction.isPending}
               />
             </section>
@@ -102,6 +107,7 @@ export function App() {
                     title={title}
                     titleId={id}
                     result={answer?.status === "fulfilled" ? answer.value : undefined}
+                    knownClass={knownClass}
                     error={answer?.status === "rejected" ? (answer.reason as Error).message : undefined}
                     isPending={prediction.isPending}
                   />

@@ -71,13 +71,14 @@ def build_examples() -> list[DemoExample]:
     examples.append(example(data, row, cnn.n, "disagreement"))
 
     row = first(data.mask[:, MAX_PACKETS - 1] & both_correct, "long flow")
-    for count in (16, 32, MAX_PACKETS):
-        examples.append(example(data, row, count, f"long-{count}"))
+    examples.append(example(data, row, MAX_PACKETS, f"long-{MAX_PACKETS}"))
     return examples
 
 
 def read_demo_examples() -> list[DemoExample]:
-    return json.loads(DEMO_FILE.read_text(encoding="utf-8"))
+    examples = json.loads(DEMO_FILE.read_text(encoding="utf-8"))
+    # Ignore the two shorter copies in demo files exported before the list was simplified.
+    return [item for item in examples if item["id"] not in ("long-16", "long-32")]
 
 
 def main() -> None:
